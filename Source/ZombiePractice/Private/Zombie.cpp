@@ -1,13 +1,19 @@
 #include "Zombie.h"
 #include "ZombieAIController.h"
+#include "ZombieAttackComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Perception/AIPerceptionComponent.h" 
 #include "Perception/AISenseConfig_Sight.h"    
+#include "ZombiePracticeCharacter.h"
+#include "HealthComponent.h"
+#include "QuestComponent.h"
 
 AZombie::AZombie()
 {
 	PrimaryActorTick.bCanEverTick = false;
+
+	ZombieAttackComponent = CreateDefaultSubobject<UZombieAttackComponent>(TEXT("ZombieAttackComponent"));
 
 	GetMesh()->AddRelativeLocation(FVector(0.f, 0.f, -90.f));
 	GetMesh()->AddRelativeRotation(FRotator(0.f, -90.f, 0.f));
@@ -34,6 +40,12 @@ void AZombie::BeginPlay()
 {
 	Super::BeginPlay();
 	
+	UHealthComponent* HealthComponent = GetComponentByClass<UHealthComponent>();
+	if (!HealthComponent)
+	{
+		return;
+	}
+	HealthComponent->OnHealthDead.AddDynamic(this, &AZombie::OnDeath);
 }
 
 // Called every frame
@@ -43,31 +55,44 @@ void AZombie::Tick(float DeltaTime)
 
 }
 
-float AZombie::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
+void AZombie::OnDeath(AController* InInstigator)
 {
-	float ActualDamage = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
-
-	CurrentHP = FMath::Clamp(CurrentHP - ActualDamage, 0.f, MaxHP);
-
-	if (CurrentHP == 0.f)
-	{
-		OnDeath();
-	}
-
-	return ActualDamage;
-}
-
-void AZombie::OnDeath()
-{
-	AZombieAIController* ZombieAIController = Cast<AZombieAIController>(GetController());
-	if (!ZombieAIController)
+	if (!InInstigator)
 	{
 		return;
 	}
+
+	// 좀비 죽었을 때 킬 카운트 증가
+	AZombiePracticeCharacter* KillerPlayer = Cast<AZombiePracticeCharacter>(InInstigator->GetPawn());
+	if (KillerPlayer)
+	{
+		UQuestComponent* QuestComp = KillerPlayer->GetQuestComponent();
+		if (QuestComp)
+		{
+			QuestComp->AddZombieKillCount();
+		}
+	}
+
+	AZombieAIController* ZombieAIController = Cast<AZombieAIController>(GetController());
+	AZombie* Zombie = Cast<AZombie>(ZombieAIController->GetPawn());
+	if (!ZombieAIController || !Zombie)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("No Zombie, AI"));
+		return;
+	}
+
+	UAnimInstance* AnimInstance = Zombie->GetMesh()->GetAnimInstance();
+	if (AnimInstance && Zombie->DeathMontage.Num() > 0)
+	{
+		int32 RandomIndex = FMath::RandRange(0, Zombie->DeathMontage.Num() - 1);
+		AnimInstance->Montage_Play(Zombie->DeathMontage[RandomIndex]);
+	}
+
 	ZombieAIController->StopMovement();
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		
 	SetLifeSpan(3.0f);
 }
+
 
 

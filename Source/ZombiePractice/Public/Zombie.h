@@ -5,6 +5,7 @@
 #include "Zombie.generated.h"
 
 class UAnimMontage;
+class UZombieAttackComponent;
 
 UCLASS()
 class ZOMBIEPRACTICE_API AZombie : public ACharacter
@@ -16,16 +17,19 @@ public:
 
 	virtual void Tick(float DeltaTime) override;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ZombieAttack")
+	TObjectPtr<UZombieAttackComponent> ZombieAttackComponent;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
 	TArray<UAnimMontage*> AttackMontage;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
 	TArray<UAnimMontage*> DeathMontage;
 	float CurrentHP = 100.f;
 
-	virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
-	void OnDeath();
+	UFUNCTION()
+	void OnDeath(AController* InInstigator);
+
 protected:
-	float MaxHP = 100.f;
 
 	virtual void BeginPlay() override;
 };

@@ -13,6 +13,14 @@
 #include "TemplateWeapon_Shotgun.h"
 #include "GameFramework/Actor.h"
 
+#include "Components/WidgetComponent.h"
+#include "Components/TextBlock.h"
+#include "Engine/Engine.h"
+#include "HealthComponent.h"
+#include "Zombie.h"
+#include "QuestComponent.h"
+#include "Blueprint/UserWidget.h"
+
 DEFINE_LOG_CATEGORY(LogTemplateCharacter);
 
 //////////////////////////////////////////////////////////////////////////
@@ -54,6 +62,20 @@ AZombiePracticeCharacter::AZombiePracticeCharacter()
 
 	// Note: The skeletal mesh and anim blueprint references on the Mesh component (inherited from Character) 
 	// are set in the derived blueprint asset named ThirdPersonCharacter (to avoid direct content references in C++)
+
+	OverheadWidget = CreateDefaultSubobject<UWidgetComponent>(TEXT("OverheadWidget"));
+	OverheadWidget->SetupAttachment(GetMesh());
+	OverheadWidget->SetWidgetSpace(EWidgetSpace::Screen);
+
+	CurrentInteractableActor = nullptr;
+
+	QuestComponent = CreateDefaultSubobject<UQuestComponent>(TEXT("QuestComponent"));
+}
+
+int32 AZombiePracticeCharacter::GetHealth() const
+{
+	UHealthComponent* HealthComponent = GetComponentByClass<UHealthComponent>();
+	return HealthComponent->CurrentHealth;
 }
 
 void AZombiePracticeCharacter::BeginPlay()
@@ -79,6 +101,15 @@ void AZombiePracticeCharacter::BeginPlay()
 				TEXT("WeaponSocket")
 			);
 		}
+	}
+
+	UpdateOverheadHP();
+
+	UHealthComponent* HealthComponent = GetComponentByClass<UHealthComponent>();
+	if (HealthComponent)
+	{
+		HealthComponent->OnHealthDead.AddDynamic(this, &AZombiePracticeCharacter::OnDeath);
+		HealthComponent->OnHealthDamaged.AddDynamic(this, &AZombiePracticeCharacter::OnDamaged);
 	}
 }
 
@@ -120,6 +151,9 @@ void AZombiePracticeCharacter::SetupPlayerInputComponent(UInputComponent* Player
 		// Aim
 		EnhancedInputComponent->BindAction(AimAction, ETriggerEvent::Started, this, &AZombiePracticeCharacter::StartAiming);
 		EnhancedInputComponent->BindAction(AimAction, ETriggerEvent::Completed, this, &AZombiePracticeCharacter::StopAiming);
+
+		// Interact 
+		EnhancedInputComponent->BindAction(InterAction, ETriggerEvent::Completed, this, &AZombiePracticeCharacter::OnInteract);
 	}
 	else
 	{
@@ -140,6 +174,39 @@ void AZombiePracticeCharacter::Tick(float DeltaTime)
 	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, TargetArmLength, DeltaTime, 10.f);
 	CameraBoom->SocketOffset = FMath::VInterpTo(CameraBoom->SocketOffset, TargetOffset, DeltaTime, 10.f);
 	FollowCamera->SetFieldOfView(FMath::FInterpTo(FollowCamera->FieldOfView, TargetFOV, DeltaTime, 10.f));
+}
+
+void AZombiePracticeCharacter::OnInteract()
+{
+	if (CurrentInteractableActor)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Yellow, TEXT("Player Interacted with Cube!"));
+
+		APlayerController* PC = Cast<APlayerController>(GetController());
+		if (PC && QuestWidgetClass)
+		{
+			UUserWidget* QuestWidget = CreateWidget<UUserWidget>(GetWorld(), QuestWidgetClass);
+			if (QuestWidget)
+			{
+				// UI설정
+				QuestWidget->AddToViewport();
+				FInputModeGameAndUI InputMode;
+				InputMode.SetWidgetToFocus(QuestWidget->GetCachedWidget());
+				PC->SetInputMode(InputMode);
+				PC->bShowMouseCursor = true;
+			}
+		}
+	}
+}
+
+void AZombiePracticeCharacter::SetCurrentInteractableActor(AActor* InActor) 
+{ 
+	CurrentInteractableActor = InActor; 
+}
+
+UQuestComponent* AZombiePracticeCharacter::GetQuestComponent() const
+{
+	return QuestComponent;
 }
 
 void AZombiePracticeCharacter::Move(const FInputActionValue& Value)
@@ -215,4 +282,44 @@ void AZombiePracticeCharacter::StopAiming()
 	GetCharacterMovement()->bOrientRotationToMovement = true;
 	// 원래 속도로 복구
 	GetCharacterMovement()->MaxWalkSpeed = 600.f;
+}
+
+void AZombiePracticeCharacter::OnDeath(AController* InInstigator)
+{
+	GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Red, TEXT("You Died"));
+
+	UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
+	if (AnimInstance && DeathMontage.Num() > 0)
+	{
+		int32 RandomIndex = FMath::RandRange(0, DeathMontage.Num() - 1);
+		AnimInstance->Montage_Play(DeathMontage[RandomIndex]);
+	}
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	SetLifeSpan(3.0f);
+}
+
+void AZombiePracticeCharacter::OnDamaged(float NewHealth, float MaxHealth, float HealthChange)
+{
+	UpdateOverheadHP();
+}
+
+void AZombiePracticeCharacter::UpdateOverheadHP()
+{
+	if (!OverheadWidget)
+	{
+		return;
+	}
+
+	UUserWidget* OverheadWidgetInstance = OverheadWidget->GetUserWidgetObject();
+
+	if (!OverheadWidgetInstance)
+	{
+		return;
+	}
+
+	if (UTextBlock* HPText = Cast<UTextBlock>(OverheadWidgetInstance->GetWidgetFromName("OverheadHP")))
+	{
+		HPText->SetText(FText::FromString(FString::Printf(TEXT("%d / 100"), GetHealth())));
+	}
 }

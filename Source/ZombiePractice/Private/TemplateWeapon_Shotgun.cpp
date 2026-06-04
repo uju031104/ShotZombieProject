@@ -1,4 +1,7 @@
 #include "TemplateWeapon_Shotgun.h"
+#include "Kismet/GameplayStatics.h"
+#include "ZombiePracticeCharacter.h"
+
 
 ATemplateWeapon_Shotgun::ATemplateWeapon_Shotgun()
 {
@@ -20,7 +23,7 @@ void ATemplateWeapon_Shotgun::Fire()
 void ATemplateWeapon_Shotgun::Tick(float DeltaTime)
 {
 	// Fire 확인용
-	Fire();
+	//Fire();
 }
 
 void ATemplateWeapon_Shotgun::StartTrace()
@@ -37,6 +40,22 @@ void ATemplateWeapon_Shotgun::StartTrace()
 	FVector StartLocation = GetActorLocation();
 	FVector MuzzleForward = GetActorRightVector();
 	float SpreadRadius = FMath::DegreesToRadians(SpreadAngle); // 각도를 라디안으로 변환
+
+	AZombiePracticeCharacter* Player = Cast<AZombiePracticeCharacter>(GetOwner());
+
+	if (!Player)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("No Player"));
+		return;
+	}
+
+	AController* PlayerController = Player->GetController();
+	if (!PlayerController)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("No PlayerController"));
+		return;
+	}
+
 
 	for (int32 i = 0; i < PelletCount; ++i)
 	{
@@ -61,8 +80,16 @@ void ATemplateWeapon_Shotgun::StartTrace()
 			AActor* HitActor = HitResult.GetActor();
 			if (HitActor)
 			{
-				GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Red, FString::Printf(TEXT("Number%d Pellet Hits %s!!!"), i + 1, *HitActor->GetName()));
-				DrawDebugSphere(GetWorld(), HitResult.ImpactPoint, 20.f, 12, FColor::Red, false, 2.f);
+				UGameplayStatics::ApplyDamage(
+					HitActor,
+					10.f,
+					PlayerController,
+					this,
+					UDamageType::StaticClass()
+					);
+
+				//GEngine->AddOnScreenDebugMessage(-1, 4.f, FColor::Red, FString::Printf(TEXT("Number%d Pellet Hits %s!!!"), i + 1, *HitActor->GetName()));
+				DrawDebugSphere(GetWorld(), HitResult.ImpactPoint, 2.f, 12, FColor::Red, false, 0.3f);
 			}
 		}
 	}

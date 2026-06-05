@@ -1,4 +1,7 @@
 #include "Zombie.h"
+#include "HealthComponent.h"
+#include "QuestComponent.h"
+#include "MyPlayerState.h"
 #include "ZombieAIController.h"
 #include "ZombieAttackComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -6,8 +9,8 @@
 #include "Perception/AIPerceptionComponent.h" 
 #include "Perception/AISenseConfig_Sight.h"    
 #include "ZombiePracticeCharacter.h"
-#include "HealthComponent.h"
-#include "QuestComponent.h"
+#include "Kismet/GameplayStatics.h"
+
 
 AZombie::AZombie()
 {
@@ -59,19 +62,60 @@ void AZombie::OnDeath(AController* InInstigator)
 {
 	if (!InInstigator)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("No InInstigator"));
 		return;
 	}
 
-	// 좀비 죽었을 때 킬 카운트 증가
-	AZombiePracticeCharacter* KillerPlayer = Cast<AZombiePracticeCharacter>(InInstigator->GetPawn());
-	if (KillerPlayer)
+	// 막타 친 플레이어의 PlayerState를 가져온다
+	AMyPlayerState* KillerPlayerState = InInstigator->GetPlayerState<AMyPlayerState>();
+
+	if (KillerPlayerState)
 	{
-		UQuestComponent* QuestComp = KillerPlayer->GetQuestComponent();
-		if (QuestComp)
+		UE_LOG(LogTemp, Warning, TEXT("No KillerPlayerState"));
+		int32 KillerPartyID = KillerPlayerState->GetPartyID();
+
+		// 플레이어 싹 다 가져오기
+		TArray<AActor*> OutPlayers;
+		UGameplayStatics::GetAllActorsOfClass(GetWorld(), AZombiePracticeCharacter::StaticClass(), OutPlayers);
+
+		for (AActor* Actor : OutPlayers)
 		{
-			QuestComp->AddZombieKillCount();
+			AZombiePracticeCharacter* PlayerChar = Cast<AZombiePracticeCharacter>(Actor);
+			if (PlayerChar)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("No PlayerChar"));
+				// 각 플레이어의 PlayerState를 가져와 파티 ID를 비교
+				AMyPlayerState* TargetPlayerState = PlayerChar->GetPlayerState<AMyPlayerState>();
+				if (TargetPlayerState)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("No TargetPlayerState"));
+					// 파티 ID가 같거나
+					// 파티 ID가 없더라도(기본값: -1) 이 플레이어가 직접 막타를 친 당사자라면 카운트
+					if ((KillerPartyID != -1 && TargetPlayerState->GetPartyID() == KillerPartyID) || (PlayerChar->GetController() == InInstigator))
+					{
+						UE_LOG(LogTemp, Warning, TEXT("No Party ID"));
+						UQuestComponent* QuestComp = PlayerChar->GetQuestComponent();
+						if (QuestComp)
+						{
+							UE_LOG(LogTemp, Warning, TEXT("No QuestComp"));
+							QuestComp->AddZombieKillCount();
+						}
+					}
+				}
+			}
 		}
 	}
+
+	// 좀비 죽었을 때 킬 카운트 증가(솔플용 코드)
+	//AZombiePracticeCharacter* KillerPlayer = Cast<AZombiePracticeCharacter>(InInstigator->GetPawn());
+	//if (KillerPlayer)
+	//{
+	//	UQuestComponent* QuestComp = KillerPlayer->GetQuestComponent();
+	//	if (QuestComp)
+	//	{
+	//		QuestComp->AddZombieKillCount();
+	//	}
+	//}
 
 	AZombieAIController* ZombieAIController = Cast<AZombieAIController>(GetController());
 	AZombie* Zombie = Cast<AZombie>(ZombieAIController->GetPawn());

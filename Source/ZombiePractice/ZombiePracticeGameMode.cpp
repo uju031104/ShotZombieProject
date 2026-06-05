@@ -2,6 +2,7 @@
 
 #include "ZombiePracticeGameMode.h"
 #include "ZombiePracticeCharacter.h"
+#include "MyPlayerState.h"
 #include "UObject/ConstructorHelpers.h"
 
 AZombiePracticeGameMode::AZombiePracticeGameMode()
@@ -11,5 +12,6 @@ AZombiePracticeGameMode::AZombiePracticeGameMode()
 	if (PlayerPawnBPClass.Class != NULL)
 	{
 		DefaultPawnClass = PlayerPawnBPClass.Class;
+		PlayerStateClass = AMyPlayerState::StaticClass();
 	}
 }

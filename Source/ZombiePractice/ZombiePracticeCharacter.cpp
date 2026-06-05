@@ -19,6 +19,7 @@
 #include "HealthComponent.h"
 #include "Zombie.h"
 #include "QuestComponent.h"
+#include "MyPlayerState.h"
 #include "Blueprint/UserWidget.h"
 
 DEFINE_LOG_CATEGORY(LogTemplateCharacter);
@@ -88,13 +89,13 @@ void AZombiePracticeCharacter::BeginPlay()
 		SpawnParams.Owner = this;
 		SpawnParams.Instigator = GetInstigator();
 
-		// 1. 월드에 총을 생성합니다.
+		// 월드에 총을 생성
 		CurrentWeapon = GetWorld()->SpawnActor<ATemplateWeapon_Shotgun>(WeaponClass, FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
 
 		if (CurrentWeapon)
 		{
-			// 2. 캐릭터의 메시 컴포넌트에 소켓 이름을 기준으로 부착합니다.
-			// SnapToTarget을 사용하면 소켓의 위치/회전값에 총이 딱 붙습니다.
+			// 캐릭터의 메시 컴포넌트에 소켓 이름을 기준으로 부착
+			// SnapToTarget을 사용하면 소켓의 위치/회전값에 총이 딱 붙는다
 			CurrentWeapon->AttachToComponent(
 				GetMesh(),
 				FAttachmentTransformRules::SnapToTargetIncludingScale,
@@ -110,6 +111,12 @@ void AZombiePracticeCharacter::BeginPlay()
 	{
 		HealthComponent->OnHealthDead.AddDynamic(this, &AZombiePracticeCharacter::OnDeath);
 		HealthComponent->OnHealthDamaged.AddDynamic(this, &AZombiePracticeCharacter::OnDamaged);
+	}
+
+	AMyPlayerState* MyPS = GetPlayerState<AMyPlayerState>();
+	if (MyPS)
+	{
+		MyPS->SetPartyID(100);
 	}
 }
 

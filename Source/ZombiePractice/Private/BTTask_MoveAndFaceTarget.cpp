@@ -32,7 +32,7 @@ EBTNodeResult::Type UBTTask_MoveAndFaceTarget::ExecuteTask(UBehaviorTreeComponen
 	}
 
 	ZombieAIController->MoveToActor(PlayerCharacter, AcceptanceRadius);
-	UE_LOG(LogTemp, Warning, TEXT("Zombie Move To"));
+	//UE_LOG(LogTemp, Warning, TEXT("Zombie Move To"));
 
 	return EBTNodeResult::Succeeded;
 }

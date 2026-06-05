@@ -55,6 +55,7 @@ C++ 기반의 컴포넌트 중심 설계를 통해 확장성 있는 기능을 �
 - **AQuestCube**: 플레이어와 겹칠 때 상호작용 가능한 프롬프트를 제공하고 퀘스트를 트리거하는 물리 액터.
 - **상호작용**: 'E' 키를 통해 `CurrentInteractableActor`와 상호작용하여 퀘스트 수락 가능.
 - **UI 연동**: `QuestWindowWidget`을 통해 현재 진행 상황(Kill Count) 실시간 표시.
+- **PlayerState**: `PlayerState`를 사용해서 파티원 ID를 세팅하고 퀘스트를 같이 깰 수 있는 기능을 추가.
 
 ---
 
